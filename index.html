@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Instinct</title>
+<meta name="robots" content="noindex, nofollow" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%235b8cff'/%3E%3Cpath d='M9 21.5 16 9l7 12.5' stroke='%230a0d14' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #08090c;
+    --panel: #0e1014;
+    --panel-2: #12151a;
+    --line: #1e232b;
+    --line-soft: #171b22;
+    --text: #e8ebf1;
+    --muted: #8d96a4;
+    --dim: #5d6673;
+    --accent: #5b8cff;
+    --accent-2: #7aa2ff;
+    --user-bg: #17243d;
+    --user-line: #263a61;
+    --ok: #43d39e;
+    --err: #ff6b6b;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 15% -10%, #10151f 0%, var(--bg) 55%) fixed;
+    color: var(--text);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans Arabic", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; }
+  .hidden { display: none !important; }
+
+  /* ---------- shell ---------- */
+  .shell { display: flex; flex-direction: column; height: 100%; }
+
+  .top {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--line-soft);
+    flex: 0 0 auto;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .mark {
+    width: 24px; height: 24px; border-radius: 7px; flex: 0 0 auto;
+    background: linear-gradient(160deg, var(--accent-2), var(--accent));
+    box-shadow: 0 0 0 1px rgba(91,140,255,.25), 0 6px 18px -8px rgba(91,140,255,.8);
+    position: relative;
+  }
+  .mark::after {
+    content: ""; position: absolute; inset: 6px;
+    border-left: 2px solid #0a0d14; border-top: 2px solid #0a0d14;
+    transform: rotate(45deg) skew(-8deg, -8deg);
+    border-radius: 1px;
+  }
+  .mark.lg { width: 40px; height: 40px; border-radius: 12px; }
+  .mark.lg::after { inset: 10px; border-width: 3px; }
+  .name { font-weight: 620; letter-spacing: -.01em; font-size: 15px; }
+  .status {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12px; color: var(--muted);
+    padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--panel);
+    white-space: nowrap;
+  }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); }
+  .dot.live { background: var(--ok); box-shadow: 0 0 0 3px rgba(67,211,158,.14); }
+  .dot.wait { background: #f2b23c; box-shadow: 0 0 0 3px rgba(242,178,60,.14); }
+
+  /* ---------- tabs ---------- */
+  .tabs {
+    display: flex; align-items: center; gap: 6px; padding: 8px 14px 0;
+    border-bottom: 1px solid var(--line-soft); flex: 0 0 auto;
+    overflow: hidden;
+  }
+  .tablist { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+  .tablist::-webkit-scrollbar { display: none; }
+  .tab {
+    display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto;
+    max-width: 230px; padding: 7px 13px; border-radius: 10px 10px 0 0;
+    color: var(--muted); font-size: 13.5px; white-space: nowrap;
+    border: 1px solid transparent; border-bottom: 0;
+    transition: color .12s, background .12s;
+  }
+  .tab:hover { color: var(--text); background: var(--panel); }
+  .tab.active {
+    color: var(--text); background: var(--panel);
+    border-color: var(--line); box-shadow: inset 0 2px 0 0 var(--accent);
+  }
+  .tab .ttl { overflow: hidden; text-overflow: ellipsis; }
+  .tab .pip { width: 6px; height: 6px; border-radius: 50%; background: #f2b23c; flex: 0 0 auto; }
+  .tab.add {
+    width: 34px; height: 32px; justify-content: center; padding: 0;
+    font-size: 19px; line-height: 1; border-radius: 10px;
+    color: var(--muted); margin-bottom: 8px; border: 1px solid var(--line);
+    background: var(--panel-2);
+  }
+  .tab.add:hover { color: var(--text); border-color: var(--accent); }
+
+  /* ---------- thread ---------- */
+  .thread {
+    flex: 1 1 auto; overflow-y: auto; overflow-x: hidden;
+    padding: 22px 18px 8px;
+    scroll-behavior: smooth;
+  }
+  .thread::-webkit-scrollbar { width: 10px; }
+  .thread::-webkit-scrollbar-thumb { background: #1b2027; border-radius: 10px; border: 3px solid var(--bg); }
+  .stream { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+  .row { display: flex; gap: 10px; align-items: flex-start; }
+  .row.me { flex-direction: row-reverse; }
+  .av {
+    width: 26px; height: 26px; border-radius: 8px; flex: 0 0 auto; margin-top: 2px;
+    background: linear-gradient(160deg, var(--accent-2), var(--accent));
+    opacity: .9;
+  }
+  .bubble {
+    max-width: min(78%, 560px); padding: 10px 14px; border-radius: 14px;
+    background: var(--panel); border: 1px solid var(--line);
+    white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px;
+  }
+  .row.me .bubble { background: var(--user-bg); border-color: var(--user-line); border-bottom-right-radius: 5px; }
+  .row.ai .bubble { border-bottom-left-radius: 5px; }
+  .meta { font-size: 11px; color: var(--dim); margin-top: 6px; }
+  .row.me .meta { text-align: right; }
+  .bubble.failed { border-color: rgba(255,107,107,.45); }
+  .retry { color: var(--err); font-size: 12px; text-decoration: underline; padding: 0; }
+
+  .waiting { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; padding-left: 36px; }
+  .waiting .bars { display: inline-flex; gap: 3px; }
+  .waiting .bars i {
+    width: 4px; height: 4px; border-radius: 50%; background: var(--accent);
+    animation: pulse 1.25s infinite ease-in-out;
+  }
+  .waiting .bars i:nth-child(2) { animation-delay: .16s; }
+  .waiting .bars i:nth-child(3) { animation-delay: .32s; }
+  @keyframes pulse { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
+
+  .empty { max-width: 720px; margin: 12vh auto 0; text-align: center; color: var(--muted); }
+  .empty h2 { color: var(--text); font-size: 17px; font-weight: 600; margin: 0 0 6px; }
+  .empty p { margin: 0; font-size: 13.5px; }
+
+  /* ---------- composer ---------- */
+  .composer { flex: 0 0 auto; padding: 10px 18px 14px; }
+  .inputwrap {
+    max-width: 720px; margin: 0 auto; display: flex; align-items: flex-end; gap: 8px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+    padding: 8px 8px 8px 14px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .inputwrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(91,140,255,.10); }
+  #input {
+    flex: 1 1 auto; resize: none; border: 0; outline: 0; background: transparent;
+    color: var(--text); font: inherit; font-size: 14.5px; line-height: 1.5;
+    max-height: 180px; padding: 6px 0;
+  }
+  #input::placeholder { color: var(--dim); }
+  .send {
+    flex: 0 0 auto; padding: 9px 16px; border-radius: 11px;
+    background: var(--accent); color: #06080d; font-weight: 620; font-size: 13.5px;
+    transition: background .15s, opacity .15s;
+  }
+  .send:hover { background: var(--accent-2); }
+  .send:disabled { opacity: .45; cursor: default; }
+  .hint { max-width: 720px; margin: 8px auto 0; font-size: 11.5px; color: var(--dim); text-align: center; }
+
+  /* ---------- gate ---------- */
+  .gate {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 24px; background: radial-gradient(900px 500px at 50% 0%, #121826 0%, var(--bg) 60%);
+  }
+  .card {
+    width: 100%; max-width: 400px; text-align: center;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 20px;
+    padding: 34px 28px 26px; box-shadow: 0 30px 80px -40px rgba(0,0,0,.9);
+  }
+  .card .mark { margin: 0 auto 16px; }
+  .card h1 { font-size: 20px; font-weight: 640; margin: 0 0 8px; letter-spacing: -.01em; }
+  .card p { margin: 0 0 22px; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+  .card .fine { margin: 18px 0 0; font-size: 11.5px; color: var(--dim); }
+  .card .fine.warn { color: #f2b23c; }
+  #gbtn { display: flex; justify-content: center; min-height: 44px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%) translateY(10px);
+    background: #1b2027; border: 1px solid var(--line); color: var(--text);
+    padding: 9px 15px; border-radius: 10px; font-size: 13px; opacity: 0;
+    transition: opacity .18s, transform .18s; pointer-events: none; z-index: 20;
+    max-width: 90vw;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 560px) {
+    .top { padding: 10px 14px; }
+    .tabs { padding: 6px 10px 0; }
+    .thread { padding: 16px 12px 6px; }
+    .composer { padding: 8px 12px 12px; }
+    .bubble { max-width: 86%; }
+    .tab { max-width: 160px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- signed-out gate -->
+<div class="gate" id="gate">
+  <div class="card">
+    <div class="mark lg"></div>
+    <h1>Instinct</h1>
+    <p>Your conversations with Instinct, one tab per topic. Sign in with the Google account that owns the chat sheet.</p>
+    <div id="gbtn"></div>
+    <p class="fine" id="gateMsg">Only your account can open this page.</p>
+  </div>
+</div>
+
+<!-- app -->
+<div class="shell hidden" id="app">
+  <header class="top">
+    <div class="brand"><span class="mark"></span><span class="name">Instinct</span></div>
+    <div class="status" id="status"><span class="dot" id="statusDot"></span><span id="statusText">Syncing</span></div>
+  </header>
+
+  <nav class="tabs">
+    <div class="tablist" id="tablist"></div>
+    <button class="tab add" id="addTab" title="New conversation" aria-label="New conversation">+</button>
+  </nav>
+
+  <main class="thread" id="thread"><div class="stream" id="stream"></div></main>
+
+  <footer class="composer">
+    <div class="inputwrap">
+      <textarea id="input" rows="1" placeholder="Message Instinct" dir="auto"></textarea>
+      <button class="send" id="send">Send</button>
+    </div>
+    <div class="hint">Instinct picks messages up on a check every few minutes, so a reply can take a few minutes.</div>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+(function () {
+  'use strict';
+
+  var CONFIG = {
+    clientId: '__CLIENT_ID__',
+    endpoint: '__ENDPOINT__',
+    pendingPollMs: 15000,
+    idlePollMs: 45000
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var idToken = null;
+  var conversations = [];
+  var messages = [];
+  var activeId = null;
+  var sending = false;
+  var pollTimer = null;
+  var refreshing = false;
+  var localSeq = 0;
+  var localPending = [];   // optimistic messages not yet confirmed by the sheet
+  var lastSyncAt = null;
+
+  /* ------------------------------------------------------------- helpers */
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  var toastTimer = null;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 4200);
+  }
+
+  function setStatus(kind, text) {
+    var dot = $('statusDot');
+    dot.className = 'dot' + (kind ? ' ' + kind : '');
+    $('statusText').textContent = text;
+  }
+
+  /* ---------------------------------------------------------------- api */
+
+  function api(action, extra) {
+    var payload = { action: action, idToken: idToken };
+    if (extra) { for (var k in extra) { if (Object.prototype.hasOwnProperty.call(extra, k)) payload[k] = extra[k]; } }
+    return fetch(CONFIG.endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      redirect: 'follow',
+      cache: 'no-store'
+    }).then(function (res) {
+      return res.text();
+    }).then(function (text) {
+      var data;
+      try { data = JSON.parse(text); } catch (e) { throw new Error('The chat service sent an unexpected answer.'); }
+      if (!data.ok) {
+        var err = new Error(data.error === 'unauthorized' ? 'unauthorized' : 'Request failed.');
+        err.code = data.error || 'error';
+        throw err;
+      }
+      return data;
+    });
+  }
+
+  function onAuthError(err) {
+    if (err && err.code === 'unauthorized') {
+      signOut('Your session expired. Sign in again.');
+      return true;
+    }
+    return false;
+  }
+
+  /* ------------------------------------------------------------- render */
+
+  function convById(id) {
+    for (var i = 0; i < conversations.length; i++) if (conversations[i].id === id) return conversations[i];
+    return null;
+  }
+
+  function msgsFor(id) {
+    var out = messages.filter(function (m) { return m.conversationId === id; });
+    localPending.forEach(function (m) { if (m.conversationId === id) out.push(m); });
+    out.sort(function (a, b) { return String(a.createdAt).localeCompare(String(b.createdAt)); });
+    return out;
+  }
+
+  function isPending(convId) {
+    var list = msgsFor(convId);
+    if (!list.length) return false;
+    return list[list.length - 1].role === 'user';
+  }
+
+  function anyPending() {
+    return conversations.some(function (c) { return isPending(c.id); });
+  }
+
+  function renderTabs() {
+    var list = $('tablist');
+    list.innerHTML = '';
+    conversations.forEach(function (c) {
+      var b = document.createElement('button');
+      b.className = 'tab' + (c.id === activeId ? ' active' : '');
+      b.title = c.title;
+      var pip = isPending(c.id) ? '<span class="pip"></span>' : '';
+      b.innerHTML = '<span class="ttl">' + esc(c.title) + '</span>' + pip;
+      b.addEventListener('click', function () {
+        if (activeId === c.id) return;
+        activeId = c.id;
+        renderTabs();
+        renderThread(true);
+      });
+      list.appendChild(b);
+    });
+    if (conversations.length === 0) {
+      var empty = document.createElement('span');
+      empty.className = 'tab';
+      empty.style.cursor = 'default';
+      empty.textContent = 'No conversations yet';
+      list.appendChild(empty);
+    }
+  }
+
+  function renderThread(scrollToEnd) {
+    var stream = $('stream');
+    var conv = convById(activeId);
+    stream.innerHTML = '';
+
+    if (!conv) {
+      stream.innerHTML = '<div class="empty"><h2>No conversation open</h2><p>Use + to start one.</p></div>';
+      return;
+    }
+
+    var list = msgsFor(conv.id);
+    if (!list.length) {
+      stream.innerHTML = '<div class="empty"><h2>' + esc(conv.title) + '</h2><p>Nothing here yet. Type below and Instinct will pick it up on its next check.</p></div>';
+      return;
+    }
+
+    list.forEach(function (m) {
+      var row = document.createElement('div');
+      row.className = 'row ' + (m.role === 'user' ? 'me' : 'ai');
+      var failed = m.failed;
+      var html = '<div class="bubble' + (failed ? ' failed' : '') + '" dir="auto">' + esc(m.body) + '</div>';
+      var meta = '';
+      if (failed) {
+        meta = '<div class="meta"><button class="retry" data-retry="' + esc(m.clientId || '') + '">Not sent. Try again</button></div>';
+      } else if (m.createdAt) {
+        meta = '<div class="meta">' + fmtTime(m.createdAt) + '</div>';
+      }
+      if (m.role === 'user') {
+        row.innerHTML = '<div style="display:flex;flex-direction:column;align-items:flex-end">' + html + meta + '</div>';
+      } else {
+        row.innerHTML = '<div class="av"></div><div style="display:flex;flex-direction:column">' + html + meta + '</div>';
+      }
+      stream.appendChild(row);
+    });
+
+    if (isPending(conv.id)) {
+      var w = document.createElement('div');
+      w.className = 'waiting';
+      w.innerHTML = '<span class="bars"><i></i><i></i><i></i></span><span>Sent. Waiting for Instinct\'s next check.</span>';
+      stream.appendChild(w);
+    }
+
+    stream.querySelectorAll('[data-retry]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-retry');
+        var msg = null;
+        localPending.forEach(function (m) { if (m.clientId === id) msg = m; });
+        if (!msg) return;
+        localPending = localPending.filter(function (m) { return m.clientId !== id; });
+        send(msg.body);
+      });
+    });
+
+    if (scrollToEnd) {
+      var t = $('thread');
+      t.scrollTop = t.scrollHeight;
+    }
+  }
+
+  function renderAll(scroll) {
+    renderTabs();
+    renderThread(scroll);
+  }
+
+  /* -------------------------------------------------------------- state */
+
+  function refresh(scroll) {
+    if (!idToken || refreshing) return;
+    refreshing = true;
+    setStatus('', 'Syncing');
+    api('state').then(function (data) {
+      var st = data.state || {};
+      conversations = st.conversations || [];
+      messages = st.messages || [];
+      localPending = [];
+      lastSyncAt = new Date();
+
+      if (!conversations.length) {
+        return api('create', { title: 'New chat' }).then(function (r) {
+          conversations = [r.conversation];
+          activeId = r.conversation.id;
+          renderAll(true);
+          focusInput();
+        });
+      }
+      if (!activeId || !convById(activeId)) activeId = conversations[conversations.length - 1].id;
+      renderAll(!!scroll);
+      setStatus(anyPending() ? 'wait' : 'live', anyPending() ? 'Waiting for reply' : 'Up to date');
+    }).catch(function (err) {
+      if (onAuthError(err)) return;
+      setStatus('', 'Offline');
+      toast('Could not reach the chat service. Retrying.');
+    }).then(function () {
+      refreshing = false;
+      schedule();
+    });
+  }
+
+  function schedule() {
+    clearTimeout(pollTimer);
+    var ms = anyPending() ? CONFIG.pendingPollMs : CONFIG.idlePollMs;
+    pollTimer = setTimeout(function () { refresh(); }, ms);
+  }
+
+  /* --------------------------------------------------------------- send */
+
+  function send(body) {
+    body = String(body || '').trim();
+    if (!body || sending) return;
+    if (!activeId) { toast('Open or create a conversation first.'); return; }
+
+    var convId = activeId;
+    sending = true;
+    $('send').disabled = true;
+    $('input').value = '';
+    autosize();
+
+    var optimistic = {
+      id: 'local-' + (++localSeq),
+      clientId: 'local-' + localSeq,
+      conversationId: convId,
+      role: 'user',
+      body: body,
+      createdAt: new Date().toISOString(),
+      local: true
+    };
+    localPending.push(optimistic);
+    renderAll(true);
+
+    api('send', { conversationId: convId, body: body }).then(function (data) {
+      if (data.conversation) {
+        var c = convById(convId);
+        if (c && data.conversation.title) c.title = data.conversation.title;
+      }
+      sending = false;
+      $('send').disabled = false;
+      refresh(true);
+    }).catch(function (err) {
+      sending = false;
+      $('send').disabled = false;
+      if (onAuthError(err)) return;
+      localPending.forEach(function (m) { if (m.clientId === optimistic.clientId) m.failed = true; });
+      renderAll(false);
+      setStatus('', 'Not sent');
+      toast('Message did not send. Tap it to retry.');
+    });
+  }
+
+  function newConversation() {
+    api('create', { title: 'New chat' }).then(function (data) {
+      conversations.push(data.conversation);
+      activeId = data.conversation.id;
+      renderAll(true);
+      focusInput();
+    }).catch(function (err) {
+      if (onAuthError(err)) return;
+      toast('Could not start a new conversation.');
+    });
+  }
+
+  /* ---------------------------------------------------------- composer */
+
+  function autosize() {
+    var t = $('input');
+    t.style.height = 'auto';
+    t.style.height = Math.min(t.scrollHeight, 180) + 'px';
+  }
+
+  function focusInput() {
+    if (window.innerWidth > 560) $('input').focus();
+  }
+
+  $('input').addEventListener('input', autosize);
+  $('input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      send($('input').value);
+    }
+  });
+  $('send').addEventListener('click', function () { send($('input').value); });
+  $('addTab').addEventListener('click', newConversation);
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && idToken) refresh();
+  });
+
+  /* --------------------------------------------------------------- auth */
+
+  function signIn(resp) {
+    if (!resp || !resp.credential) return;
+    idToken = resp.credential;
+    $('gate').classList.add('hidden');
+    $('app').classList.remove('hidden');
+    activeId = null;
+    refresh(true);
+  }
+
+  function signOut(message) {
+    idToken = null;
+    clearTimeout(pollTimer);
+    $('app').classList.add('hidden');
+    $('gate').classList.remove('hidden');
+    var msg = $('gateMsg');
+    msg.textContent = message || 'Only your account can open this page.';
+    msg.className = 'fine' + (message ? ' warn' : '');
+    renderGoogleButton();
+  }
+
+  function renderGoogleButton() {
+    var host = $('gbtn');
+    host.innerHTML = '';
+    if (!(window.google && google.accounts && google.accounts.id)) return;
+    google.accounts.id.initialize({
+      client_id: CONFIG.clientId,
+      callback: signIn,
+      auto_select: false,
+      cancel_on_tap_outside: true,
+      ux_mode: 'popup'
+    });
+    google.accounts.id.renderButton(host, {
+      theme: 'filled_black',
+      size: 'large',
+      shape: 'pill',
+      text: 'signin_with',
+      logo_alignment: 'left',
+      width: 280
+    });
+  }
+
+  function boot() {
+    if (!(window.google && google.accounts && google.accounts.id)) {
+      setTimeout(boot, 120);
+      return;
+    }
+    renderGoogleButton();
+    autosize();
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
