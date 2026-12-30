@@ -571,14 +571,24 @@
   function signIn(resp) {
     if (!resp || !resp.credential) return;
     idToken = resp.credential;
+    try { sessionStorage.setItem('instinctChatToken', idToken); } catch (e) {}
     $('gate').classList.add('hidden');
     $('app').classList.remove('hidden');
     activeId = null;
     refresh(true);
   }
 
+  function tokenExpiry(token) {
+    try {
+      var payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      var data = JSON.parse(decodeURIComponent(escape(atob(payload))));
+      return (data.exp || 0) * 1000;
+    } catch (e) { return 0; }
+  }
+
   function signOut(message) {
     idToken = null;
+    try { sessionStorage.removeItem('instinctChatToken'); } catch (e) {}
     clearTimeout(pollTimer);
     $('app').classList.add('hidden');
     $('gate').classList.remove('hidden');
@@ -616,6 +626,15 @@
     }
     renderGoogleButton();
     autosize();
+    var saved = null;
+    try { saved = sessionStorage.getItem('instinctChatToken'); } catch (e) {}
+    if (saved && tokenExpiry(saved) > Date.now() + 60000) {
+      idToken = saved;
+      $('gate').classList.add('hidden');
+      $('app').classList.remove('hidden');
+      activeId = null;
+      refresh(true);
+    }
   }
 
   boot();
