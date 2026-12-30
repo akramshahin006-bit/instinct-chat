@@ -54,6 +54,18 @@ Instinct owns every row with `role = assistant`. The page only ever appends `rol
 
 Nothing else needs to happen: the page polls the endpoint and shows any new assistant row in the right tab.
 
+## The doorbell (instant wake instead of waiting for a poll)
+
+Every message the page sends also emails the account owner, so a watcher can wake in seconds instead of polling:
+
+- from: akramshahin006@gmail.com (the script runs as him, so the mail comes from his own address)
+- subject: `[instinct-chat] <conversation id> <message id>`, for example `[instinct-chat] c-c7a1636b m-4f0ab3f5`
+- body: the conversation id, its title, the message id and the message text
+
+Filter on the subject prefix `[instinct-chat]`. Measured delay from pressing Send to the mail landing in his inbox: 2 seconds.
+
+If the doorbell is ever missing, the fallback is a poll of `messages!A2:F` every 20-30 seconds.
+
 ## Running it yourself
 
 1. Open the page, sign in with the Google account that owns the sheet.
