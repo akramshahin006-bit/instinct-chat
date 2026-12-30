@@ -237,7 +237,7 @@
       <textarea id="input" rows="1" placeholder="Message Instinct" dir="auto"></textarea>
       <button class="send" id="send">Send</button>
     </div>
-    <div class="hint">Instinct picks messages up on a check every few minutes, so a reply can take a few minutes.</div>
+    <div class="hint">Replies usually arrive in under a minute.</div>
   </footer>
 </div>
 
@@ -251,7 +251,7 @@
   var CONFIG = {
     clientId: '481398988055-mgnqm8107392k7pv5if54ip0danvmqh9.apps.googleusercontent.com',
     endpoint: 'https://script.google.com/macros/s/AKfycbw6Yfk_BJuQwVRpxWcBJCfZzlG8wj5XLqJpEm-IVx_OqPQ_6yvk0yuzorfwasKcwUaePQ/exec',
-    pendingPollMs: 15000,
+    pendingPollMs: 3000,
     idlePollMs: 45000
   };
 
@@ -418,7 +418,7 @@
     if (isPending(conv.id)) {
       var w = document.createElement('div');
       w.className = 'waiting';
-      w.innerHTML = '<span class="bars"><i></i><i></i><i></i></span><span>Sent. Waiting for Instinct\'s next check.</span>';
+      w.innerHTML = '<span class="bars"><i></i><i></i><i></i></span><span>Sent.</span>';
       stream.appendChild(w);
     }
 
