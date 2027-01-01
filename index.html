@@ -169,6 +169,41 @@
   .send:disabled { opacity: .45; cursor: default; }
   .hint { max-width: 720px; margin: 8px auto 0; font-size: 11.5px; color: var(--dim); text-align: center; }
 
+  .clip {
+    flex: 0 0 auto; width: 34px; height: 34px; border-radius: 9px;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: var(--muted); margin-bottom: 1px;
+  }
+  .clip:hover { color: var(--text); background: var(--panel-2); }
+  .clip svg { width: 18px; height: 18px; }
+  .attached {
+    max-width: 720px; margin: 0 auto 8px; display: flex; align-items: center; gap: 9px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 11px;
+    padding: 7px 10px; font-size: 12.5px;
+  }
+  .attached .aname { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+  .attached .asize { color: var(--dim); }
+  .attached .aremove { margin-left: auto; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 4px; }
+  .attached .aremove:hover { color: var(--err); }
+
+  .att {
+    display: flex; align-items: center; gap: 10px; margin-top: 8px;
+    padding: 9px 11px; border-radius: 10px; text-decoration: none;
+    background: rgba(255,255,255,.04); border: 1px solid var(--line);
+    color: var(--text); max-width: 100%;
+  }
+  .att:hover { border-color: var(--accent-line, rgba(91,140,255,.35)); }
+  .att .aicon {
+    width: 28px; height: 28px; border-radius: 8px; flex: 0 0 auto;
+    background: rgba(91,140,255,.16); color: var(--accent-2);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; letter-spacing: .02em;
+  }
+  .att .atxt { display: flex; flex-direction: column; min-width: 0; }
+  .att .an { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .att .as { font-size: 11px; color: var(--dim); }
+  .bubble .txt { white-space: pre-wrap; overflow-wrap: anywhere; }
+
   /* ---------- gate ---------- */
   .gate {
     position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -233,7 +268,17 @@
   <main class="thread" id="thread"><div class="stream" id="stream"></div></main>
 
   <footer class="composer">
+    <div class="attached hidden" id="attached">
+      <span class="aicon" id="aicon"></span>
+      <span class="aname" id="aname"></span>
+      <span class="asize" id="asize"></span>
+      <button class="aremove" id="aremove" title="Remove attachment" aria-label="Remove attachment">&times;</button>
+    </div>
     <div class="inputwrap">
+      <button class="clip" id="clip" title="Attach a file" aria-label="Attach a file">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5 12.5 20a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7.5-7.5"/></svg>
+      </button>
+      <input type="file" id="file" class="hidden" />
       <textarea id="input" rows="1" placeholder="Message Instinct" dir="auto"></textarea>
       <button class="send" id="send">Send</button>
     </div>
@@ -266,12 +311,62 @@
   var localSeq = 0;
   var localPending = [];   // optimistic messages not yet confirmed by the sheet
   var lastSyncAt = null;
+  var pendingFile = null;
+  var MAX_UPLOAD = 20 * 1024 * 1024;
 
   /* ------------------------------------------------------------- helpers */
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function fmtSize(n) {
+    n = Number(n) || 0;
+    if (!n) return '';
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return Math.round(n / 1024) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+
+  function fileTag(mime, name) {
+    var m = String(mime || '');
+    var n = String(name || '');
+    var ext = n.indexOf('.') > -1 ? n.split('.').pop().slice(0, 4).toUpperCase() : '';
+    if (m.indexOf('pdf') > -1) return 'PDF';
+    if (m.indexOf('image') > -1) return 'IMG';
+    if (m.indexOf('zip') > -1 || m.indexOf('compressed') > -1) return 'ZIP';
+    if (m.indexOf('word') > -1 || m.indexOf('document') > -1) return 'DOC';
+    if (m.indexOf('sheet') > -1 || m.indexOf('excel') > -1) return 'XLS';
+    if (m.indexOf('text') > -1) return 'TXT';
+    if (m.indexOf('audio') > -1) return 'AUD';
+    if (m.indexOf('video') > -1) return 'VID';
+    return ext || 'FILE';
+  }
+
+  function attCard(att) {
+    if (!att || !att.name) return '';
+    var tag = fileTag(att.mime, att.name);
+    var body = '<span class="aicon">' + esc(tag) + '</span>' +
+      '<span class="atxt"><span class="an">' + esc(att.name) + '</span>' +
+      '<span class="as">' + esc(fmtSize(att.size)) + (att.url ? ' \u00b7 Drive' : '') + '</span></span>';
+    if (att.url) {
+      return '<a class="att" href="' + esc(att.url) + '" target="_blank" rel="noopener noreferrer">' + body + '</a>';
+    }
+    return '<div class="att">' + body + '</div>';
+  }
+
+  function readBase64(file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () {
+        var s = String(r.result || '');
+        var i = s.indexOf(',');
+        resolve(i >= 0 ? s.slice(i + 1) : s);
+      };
+      r.onerror = function () { reject(new Error('could not read that file')); };
+      r.readAsDataURL(file);
     });
   }
 
@@ -400,7 +495,10 @@
       var row = document.createElement('div');
       row.className = 'row ' + (m.role === 'user' ? 'me' : 'ai');
       var failed = m.failed;
-      var html = '<div class="bubble' + (failed ? ' failed' : '') + '" dir="auto">' + esc(m.body) + '</div>';
+      var inner = '';
+      if (m.body) inner += '<div class="txt" dir="auto">' + esc(m.body) + '</div>';
+      inner += attCard(m.attachment);
+      var html = '<div class="bubble' + (failed ? ' failed' : '') + '">' + inner + '</div>';
       var meta = '';
       if (failed) {
         meta = '<div class="meta"><button class="retry" data-retry="' + esc(m.clientId || '') + '">Not sent. Try again</button></div>';
@@ -429,7 +527,7 @@
         localPending.forEach(function (m) { if (m.clientId === id) msg = m; });
         if (!msg) return;
         localPending = localPending.filter(function (m) { return m.clientId !== id; });
-        send(msg.body);
+        send(msg.body, msg.file || null);
       });
     });
 
@@ -486,16 +584,22 @@
 
   /* --------------------------------------------------------------- send */
 
-  function send(body) {
+  function send(body, file) {
     body = String(body || '').trim();
-    if (!body || sending) return;
+    file = file || null;
+    if ((!body && !file) || sending) return;
     if (!activeId) { toast('Open or create a conversation first.'); return; }
+    if (file && file.size > MAX_UPLOAD) {
+      toast('That file is ' + fmtSize(file.size) + '. The limit is 20 MB.');
+      return;
+    }
 
     var convId = activeId;
     sending = true;
     $('send').disabled = true;
     $('input').value = '';
     autosize();
+    clearFile();
 
     var optimistic = {
       id: 'local-' + (++localSeq),
@@ -504,12 +608,23 @@
       role: 'user',
       body: body,
       createdAt: new Date().toISOString(),
-      local: true
+      local: true,
+      file: file,
+      attachment: file ? { name: file.name, mime: file.type, size: file.size, url: '' } : null
     };
     localPending.push(optimistic);
     renderAll(true);
+    if (file) setStatus('wait', 'Uploading');
 
-    api('send', { conversationId: convId, body: body }).then(function (data) {
+    var ready = file
+      ? readBase64(file).then(function (b64) {
+          return { name: file.name, mime: file.type || 'application/octet-stream', size: file.size, data: b64 };
+        })
+      : Promise.resolve(null);
+
+    ready.then(function (att) {
+      return api('send', { conversationId: convId, body: body, attachment: att });
+    }).then(function (data) {
       if (data.conversation) {
         var c = convById(convId);
         if (c && data.conversation.title) c.title = data.conversation.title;
@@ -524,8 +639,28 @@
       localPending.forEach(function (m) { if (m.clientId === optimistic.clientId) m.failed = true; });
       renderAll(false);
       setStatus('', 'Not sent');
-      toast('Message did not send. Tap it to retry.');
+      if (err && err.code === 'drive_upload_failed') {
+        toast('The file did not upload to Drive. Nothing was sent.');
+      } else {
+        toast('Message did not send. Tap it to retry.');
+      }
     });
+  }
+
+  function showFile(file) {
+    pendingFile = file || null;
+    var box = $('attached');
+    if (!pendingFile) { box.classList.add('hidden'); return; }
+    $('aicon').textContent = fileTag(pendingFile.type, pendingFile.name);
+    $('aname').textContent = pendingFile.name;
+    $('asize').textContent = fmtSize(pendingFile.size) + (pendingFile.size > MAX_UPLOAD ? ' - over the 20 MB limit' : '');
+    box.classList.remove('hidden');
+  }
+
+  function clearFile() {
+    pendingFile = null;
+    $('attached').classList.add('hidden');
+    $('file').value = '';
   }
 
   function newConversation() {
@@ -556,10 +691,22 @@
   $('input').addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      send($('input').value);
+      send($('input').value, pendingFile);
     }
   });
-  $('send').addEventListener('click', function () { send($('input').value); });
+  $('send').addEventListener('click', function () { send($('input').value, pendingFile); });
+  $('clip').addEventListener('click', function () { $('file').click(); });
+  $('file').addEventListener('change', function () {
+    var f = $('file').files && $('file').files[0];
+    if (!f) return;
+    if (f.size > MAX_UPLOAD) {
+      toast('That file is ' + fmtSize(f.size) + '. The limit is 20 MB.');
+      $('file').value = '';
+      return;
+    }
+    showFile(f);
+  });
+  $('aremove').addEventListener('click', clearFile);
   $('addTab').addEventListener('click', newConversation);
 
   document.addEventListener('visibilitychange', function () {
